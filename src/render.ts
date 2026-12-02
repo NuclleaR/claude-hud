@@ -65,6 +65,11 @@ export function renderWorktree(input: StatusInput): string {
   return color.magenta(`⧉ ${name}`) + from;
 }
 
+/** `⇄ rc` while Remote Control is connected, so the session can be driven from claude.ai or the app. */
+export function renderRemoteControl(connected: boolean): string {
+  return connected ? color.green("⇄ rc") : "";
+}
+
 /** `+2 dirs` when extra directories were added with --add-dir or /add-dir. */
 export function renderAddedDirs(input: StatusInput): string {
   const n = input.workspace?.added_dirs?.length ?? 0;
@@ -242,10 +247,20 @@ export function visibleWidth(s: string): number {
   return Bun.stringWidth(stripAnsi(s));
 }
 
-/** @param width terminal columns to wrap at; omit to keep each line whole. */
-export function render(input: StatusInput, git: GitInfo | null, now?: number, width?: number): string {
+/**
+ * @param width terminal columns to wrap at; omit to keep each line whole.
+ * @param remoteControl whether Remote Control is connected (see readRemoteControl).
+ */
+export function render(
+  input: StatusInput,
+  git: GitInfo | null,
+  now?: number,
+  width?: number,
+  remoteControl = false,
+): string {
   const line1 = [
     renderModel(input),
+    renderRemoteControl(remoteControl),
     renderDir(input),
     renderWorktree(input),
     renderAddedDirs(input),

@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import { readGit } from "./git.ts";
 import { stripAnsi } from "./format.ts";
+import { readRemoteControl } from "./remote.ts";
 import { render } from "./render.ts";
 import type { StatusInput } from "./types.ts";
 
@@ -23,7 +24,7 @@ async function main(): Promise<void> {
   // Keep a small margin for the UI's own padding.
   const columns = Number(process.env.COLUMNS);
   const width = columns > 0 ? columns - 2 : undefined;
-  let out = render(input, readGit(cwd), now, width);
+  let out = render(input, readGit(cwd), now, width, readRemoteControl(input.session_id));
   if (process.env.NO_COLOR) out = stripAnsi(out);
   process.stdout.write(out + "\n");
 }
