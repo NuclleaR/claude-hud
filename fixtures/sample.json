@@ -1,7 +1,7 @@
 {
   "cwd": "/home/serhii/dev/claude-hud/src",
   "session_id": "00000000-0000-0000-0000-000000000000",
-  "version": "2.1.290",
+  "version": "2.1.341",
   "model": {
     "id": "claude-opus-5-5",
     "display_name": "Opus 5.5"
@@ -26,11 +26,11 @@
     "total_lines_removed": 23
   },
   "context_window": {
-    "total_input_tokens": 120000,
-    "total_output_tokens": 8000,
+    "total_input_tokens": 196000,
+    "total_output_tokens": 1200,
     "context_window_size": 1000000,
-    "used_percentage": 19.6,
-    "remaining_percentage": 38,
+    "used_percentage": 49,
+    "remaining_percentage": 51,
     "current_usage": {
       "input_tokens": 6000,
       "output_tokens": 1200,

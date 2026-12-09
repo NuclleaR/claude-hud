@@ -4,7 +4,7 @@ A custom status line (HUD) for Claude Code CLI, written in TypeScript and run wi
 
 ```
 Opus 5.5 ✻ think medium ✎ Explanatory · ⇄ rc · NuclleaR/claude-hud/src · ⧉ cache-hud ← main · +1 dir ·  main ↑1 +2 ~1 ?3 · PR #42 ● · +156 −23
-Context ●●○○○○○○○○ 20% (196k/1M) │ $1.23 · ⏱️ 12m34s │ ●●●●○○○○○○ 42% (2h 15m / 5h) │ ●○○○○○○○○○ 6% (6d 3h / 7d) │ cache ● 93% (3m / 5m) · 1 miss
+Context ●●●●●○○○○○ 49% (196k/400k) │ $1.23 · ⏱️ 12m34s │ ●●●●○○○○○○ 42% (2h 15m / 5h) │ ●○○○○○○○○○ 6% (6d 3h / 7d) │ cache ● 93% (3m / 5m) · 1 miss
 ```
 
 - **Line 1:** model, `✻ think` when extended thinking is on, effort, output style (hidden when `default`), `⇄ rc` while
@@ -15,22 +15,42 @@ Context ●●○○○○○○○○ 20% (196k/1M) │ $1.23 · ⏱️ 12m34s 
   claude.ai 5-hour and 7-day usage limits with time left until reset, then the prompt cache: hit ratio and time
   left before it goes cold (yellow under a minute), or `○ cold`. Limits are gray below 50 %, yellow up to 80 %, red above.
 
+### Rate limits file
+
+Claude Code passes the claude.ai limits only to the status line, so on every call the HUD also writes them to
+`${XDG_CACHE_HOME:-~/.cache}/claude-hud/limits.json` for other tools (Herdr's Context panel reads it). One file per
+machine, rewritten atomically: `{"at": <epoch s>, "five_hour": {"used_percentage": n, "resets_at": <epoch s>},
+"seven_day": {...}}`, each window optional. Every session writes the limits of its own last reply, so each window keeps
+whichever is further on: a later reset time wins, the same window keeps the higher percentage, an expired one gives way,
+and a window missing from the input stays. Nothing is written without `rate_limits`, and `bun run demo` (which sets
+`CLAUDE_HUD_NOW`) never writes it.
+
 ### Context health
+
+Since Claude Code 2.1.336 the percentage counts against the **auto-compact window** (about 400K on most 1M models,
+set with `/autocompact`), so 100 % is where auto-compact fires. The HUD derives that window from the token count and
+shows it as the denominator: `49% (196k/400k)`.
 
 | Threshold | Colour | Extra |
 |-----------|--------|-------|
-| <40 %     | green  | — |
-| 40–50 %   | yellow | — |
-| >50 %     | red    | token breakdown `[in · cache read · write · out]` |
-| >55 %     | red    | breakdown + `⚠ COMPACT` |
+| <60 %     | green  | — |
+| 60–75 %   | yellow | — |
+| >75 %     | red    | token breakdown `[in · cache read · write · out]` |
+| >85 %     | red    | breakdown + `⚠ COMPACT` |
 
-## Setup
+## Install / update
+
+Needs `git` and [Bun](https://bun.sh).
 
 ```sh
-bun install
+curl -fsSL https://raw.githubusercontent.com/NuclleaR/claude-hud/main/install.sh | bash
 ```
 
-In `~/.claude/settings.json`:
+This clones into `~/.claude/claude-hud` (or fast-forwards an existing clone) and sets `statusLine` in
+`~/.claude/settings.json`, keeping a `.bak` of the old file. Run it again to update. From a clone, `./install.sh` uses
+that clone in place. `CLAUDE_HUD_DIR` and `CLAUDE_CONFIG_DIR` override the paths.
+
+Manual setup, in `~/.claude/settings.json`:
 
 ```json
 "statusLine": {

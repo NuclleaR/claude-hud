@@ -34,8 +34,16 @@ export interface StatusInput {
     total_lines_removed?: number;
   };
   context_window?: {
+    /** Sum of input + cache read + cache write from the last response; 0 before the first. */
+    total_input_tokens?: number;
+    total_output_tokens?: number;
     context_window_size?: number;
+    /**
+     * Since v2.1.336: percentage of the auto-compact window (or of context_window_size when
+     * auto-compact is off). Earlier versions: percentage of context_window_size.
+     */
     used_percentage?: number | null;
+    remaining_percentage?: number | null;
     current_usage?: {
       input_tokens?: number;
       output_tokens?: number;

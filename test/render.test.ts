@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { parseStatus } from "../src/git.ts";
 import { formatCost, formatDuration, stripAnsi } from "../src/format.ts";
 import {
+  compactWindow,
   contextLevel,
   render,
   renderAddedDirs,
@@ -87,30 +88,51 @@ describe("render", () => {
     expect(stripAnsi(s)).toBe("Context ●●○○○○○○○○ 19% (190k/1M)");
   });
 
-  test("context thresholds: 40 / 50 / 55", () => {
-    expect(contextLevel(39.9).color).toBe("green");
-    expect(contextLevel(40).color).toBe("yellow");
-    expect(contextLevel(50)).toEqual({ color: "yellow", breakdown: false, compact: false });
-    expect(contextLevel(50.1)).toEqual({ color: "red", breakdown: true, compact: false });
-    expect(contextLevel(55)).toEqual({ color: "red", breakdown: true, compact: false });
-    expect(contextLevel(55.1)).toEqual({ color: "red", breakdown: true, compact: true });
+  test("context counts against the auto-compact window (2.1.336+)", () => {
+    const s = renderContext({
+      context_window: {
+        context_window_size: 1_000_000,
+        total_input_tokens: 160_000,
+        used_percentage: 40,
+        current_usage: { input_tokens: 160_000 },
+      },
+    });
+    expect(stripAnsi(s)).toBe("Context ●●●●○○○○○○ 40% (160k/400k)");
   });
 
-  test("context above 55 % shows breakdown and COMPACT", () => {
+  test("compactWindow snaps rounded percentages", () => {
+    expect(compactWindow(160_000, 40, 1_000_000)).toBe(400_000);
+    expect(compactWindow(157_000, 39, 1_000_000)).toBe(400_000);
+    expect(compactWindow(15_500, 8, 200_000)).toBe(200_000);
+    expect(compactWindow(190_000, 19, 1_000_000)).toBe(1_000_000);
+    expect(compactWindow(3_000, 1, 1_000_000)).toBeUndefined();
+    expect(compactWindow(200_000, 49.5, 1_000_000)).toBe(400_000);
+  });
+
+  test("context thresholds: 60 / 75 / 85", () => {
+    expect(contextLevel(59.9).color).toBe("green");
+    expect(contextLevel(60).color).toBe("yellow");
+    expect(contextLevel(75)).toEqual({ color: "yellow", breakdown: false, compact: false });
+    expect(contextLevel(75.1)).toEqual({ color: "red", breakdown: true, compact: false });
+    expect(contextLevel(85)).toEqual({ color: "red", breakdown: true, compact: false });
+    expect(contextLevel(85.1)).toEqual({ color: "red", breakdown: true, compact: true });
+  });
+
+  test("context above 85 % shows breakdown and COMPACT", () => {
     const s = renderContext({
       context_window: {
         context_window_size: 200_000,
-        used_percentage: 60,
+        used_percentage: 90,
         current_usage: {
           input_tokens: 2000,
-          cache_read_input_tokens: 110_000,
+          cache_read_input_tokens: 170_000,
           cache_creation_input_tokens: 8000,
           output_tokens: 1500,
         },
       },
     });
     expect(stripAnsi(s)).toBe(
-      "Context ●●●●●●○○○○ 60% (120k/200k) [in 2k · cache read 110k · write 8k · out 2k] ⚠ COMPACT",
+      "Context ●●●●●●●●●○ 90% (180k/200k) [in 2k · cache read 170k · write 8k · out 2k] ⚠ COMPACT",
     );
   });
 

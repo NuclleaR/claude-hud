@@ -90,27 +90,35 @@ export function renderGit(git: GitInfo | null): string {
 }
 
 /**
- * `Context ▌▁▁▁ 19% (196k/1M)`. `used_percentage` is null before the first response and
- * right after /compact; then derive it from current_usage the same way Claude Code does
- * (input + cache tokens, output excluded), or show a placeholder.
+ * `Context ●●●●○○○○○○ 40% (160k/400k)`. Since Claude Code 2.1.336 `used_percentage` counts
+ * against the auto-compact window (about 400K on most 1M models), not `context_window_size`,
+ * so 100 % is where auto-compact fires. The window itself isn't in the input; derive it from
+ * the token count and that percentage. `used_percentage` is null before the first response
+ * and right after /compact; then fall back to the token count over the full window, or a
+ * placeholder.
  */
 export function renderContext(input: StatusInput): string {
   const ctx = input.context_window;
   const size = ctx?.context_window_size;
   const usage = ctx?.current_usage;
-  const used = usage
+  // input + cache tokens, output excluded — what Claude Code counts as context.
+  const summed = usage
     ? (usage.input_tokens ?? 0) +
       (usage.cache_creation_input_tokens ?? 0) +
       (usage.cache_read_input_tokens ?? 0)
     : undefined;
+  const used = ctx?.total_input_tokens || summed;
 
   let pct = ctx?.used_percentage ?? undefined;
-  if (pct == null && used != null && size) pct = (used / size) * 100;
+  let window = size;
+  if (pct != null && used && size) window = compactWindow(used, pct, size);
+  else if (pct == null && used != null && size) pct = (used / size) * 100;
   if (pct == null) return color.dim("Context ") + bar(0, palette.green) + color.dim(" —");
 
   const level = contextLevel(pct);
   const c = palette[level.color];
-  const tokens = used != null && size ? ` (${formatTokens(used)}/${formatTokens(size)})` : "";
+  const tokens =
+    used == null ? "" : window ? ` (${formatTokens(used)}/${formatTokens(window)})` : ` (${formatTokens(used)})`;
   let out = `${paint(c, "Context")} ${bar(pct / 100, c)} ${paint(c, `${Math.round(pct)}%${tokens}`)}`;
   if (level.breakdown && usage) {
     const b = [
@@ -126,18 +134,37 @@ export function renderContext(input: StatusInput): string {
 }
 
 /**
- * Context health, tuned lower than the usual 70/85/95 because quality drops well
- * before the window is full:
- *   <40 % green · 40–50 % yellow · >50 % red + token breakdown · >55 % also ⚠ COMPACT
+ * The window `used_percentage` counts against, from `used / pct`. The percentage may be
+ * rounded to a whole number, so the true window lies anywhere between `used / (pct + 0.5)`
+ * and `used / (pct - 0.5)`: take the full window when it is in that range, else the round
+ * 50k in range nearest the estimate, else the estimate to two significant digits.
+ * Undefined while the percentage is too small to divide reliably.
+ */
+export function compactWindow(used: number, pct: number, size: number): number | undefined {
+  if (pct < 5) return undefined;
+  const lo = (used * 100) / (pct + 0.5);
+  const hi = (used * 100) / (pct - 0.5);
+  if (size >= lo && size <= hi) return size;
+  const raw = (used * 100) / pct;
+  const round = Math.round(raw / 50_000) * 50_000;
+  if (round >= lo && round <= hi) return round;
+  const step = 10 ** (Math.floor(Math.log10(raw)) - 1);
+  return Math.round(raw / step) * step;
+}
+
+/**
+ * Context health. The percentage is fill toward auto-compact, so 100 % is where it fires:
+ *   <60 % green · 60–75 % yellow · >75 % red + token breakdown · >85 % also ⚠ COMPACT
+ * (compact by hand at a good moment instead of letting auto-compact cut in mid-task).
  */
 export function contextLevel(pct: number): {
   color: "green" | "yellow" | "red";
   breakdown: boolean;
   compact: boolean;
 } {
-  if (pct > 55) return { color: "red", breakdown: true, compact: true };
-  if (pct > 50) return { color: "red", breakdown: true, compact: false };
-  if (pct >= 40) return { color: "yellow", breakdown: false, compact: false };
+  if (pct > 85) return { color: "red", breakdown: true, compact: true };
+  if (pct > 75) return { color: "red", breakdown: true, compact: false };
+  if (pct >= 60) return { color: "yellow", breakdown: false, compact: false };
   return { color: "green", breakdown: false, compact: false };
 }
 

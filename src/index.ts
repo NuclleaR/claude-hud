@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import { readGit } from "./git.ts";
 import { stripAnsi } from "./format.ts";
+import { saveLimits } from "./limits.ts";
 import { readRemoteControl } from "./remote.ts";
 import { render } from "./render.ts";
 import type { StatusInput } from "./types.ts";
@@ -20,6 +21,12 @@ async function main(): Promise<void> {
   const cwd = input.workspace?.current_dir ?? input.cwd ?? process.cwd();
   // CLAUDE_HUD_NOW (epoch seconds) pins the clock so the demo fixture renders the same every time.
   const now = process.env.CLAUDE_HUD_NOW ? Number(process.env.CLAUDE_HUD_NOW) : undefined;
+  // Share the claude.ai limits with other tools; the pinned-clock demo must not overwrite the real ones.
+  if (now == null) {
+    try {
+      saveLimits(input.rate_limits, Math.floor(Date.now() / 1000));
+    } catch {}
+  }
   // Claude Code captures stdout, so `tput cols` doesn't work; it passes the width in COLUMNS.
   // Keep a small margin for the UI's own padding.
   const columns = Number(process.env.COLUMNS);
