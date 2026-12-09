@@ -22,8 +22,10 @@ Claude Code passes the claude.ai limits only to the status line, so on every cal
 machine, rewritten atomically: `{"at": <epoch s>, "five_hour": {"used_percentage": n, "resets_at": <epoch s>},
 "seven_day": {...}}`, each window optional. Every session writes the limits of its own last reply, so each window keeps
 whichever is further on: a later reset time wins, the same window keeps the higher percentage, an expired one gives way,
-and a window missing from the input stays. Nothing is written without `rate_limits`, and `bun run demo` (which sets
-`CLAUDE_HUD_NOW`) never writes it.
+and a window missing from the input stays. It also keeps `"sessions": {"<session_id>": {"window": n, "at": <epoch s>}}`,
+each live session's auto-compact window in tokens: a session updates only its own entry, once its window can be told
+(from 5 % used), and sessions no longer in `~/.claude/sessions/*.json` are dropped on each write. Nothing is written
+when there is neither, and `bun run demo` (which sets `CLAUDE_HUD_NOW`) never writes it.
 
 ### Context health
 

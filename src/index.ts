@@ -3,7 +3,7 @@ import { readGit } from "./git.ts";
 import { stripAnsi } from "./format.ts";
 import { saveLimits } from "./limits.ts";
 import { readRemoteControl } from "./remote.ts";
-import { render } from "./render.ts";
+import { render, sessionWindow } from "./render.ts";
 import type { StatusInput } from "./types.ts";
 
 // Claude Code shows the status line only when the command exits 0, so never throw:
@@ -21,10 +21,13 @@ async function main(): Promise<void> {
   const cwd = input.workspace?.current_dir ?? input.cwd ?? process.cwd();
   // CLAUDE_HUD_NOW (epoch seconds) pins the clock so the demo fixture renders the same every time.
   const now = process.env.CLAUDE_HUD_NOW ? Number(process.env.CLAUDE_HUD_NOW) : undefined;
-  // Share the claude.ai limits with other tools; the pinned-clock demo must not overwrite the real ones.
+  // Share the claude.ai limits and this session's auto-compact window with other tools;
+  // the pinned-clock demo must not overwrite the real ones.
   if (now == null) {
     try {
-      saveLimits(input.rate_limits, Math.floor(Date.now() / 1000));
+      const window = sessionWindow(input);
+      const session = input.session_id && window ? { id: input.session_id, window } : undefined;
+      saveLimits(input.rate_limits, Math.floor(Date.now() / 1000), { session });
     } catch {}
   }
   // Claude Code captures stdout, so `tput cols` doesn't work; it passes the width in COLUMNS.

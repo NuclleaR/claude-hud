@@ -101,13 +101,7 @@ export function renderContext(input: StatusInput): string {
   const ctx = input.context_window;
   const size = ctx?.context_window_size;
   const usage = ctx?.current_usage;
-  // input + cache tokens, output excluded — what Claude Code counts as context.
-  const summed = usage
-    ? (usage.input_tokens ?? 0) +
-      (usage.cache_creation_input_tokens ?? 0) +
-      (usage.cache_read_input_tokens ?? 0)
-    : undefined;
-  const used = ctx?.total_input_tokens || summed;
+  const used = contextTokens(input);
 
   let pct = ctx?.used_percentage ?? undefined;
   let window = size;
@@ -131,6 +125,28 @@ export function renderContext(input: StatusInput): string {
   }
   if (level.compact) out += " " + color.bold(paint(palette.red, "⚠ COMPACT"));
   return out;
+}
+
+/** Tokens in context: input + cache read + cache write, output excluded — what Claude Code counts. */
+function contextTokens(input: StatusInput): number | undefined {
+  const ctx = input.context_window;
+  const usage = ctx?.current_usage;
+  const summed = usage
+    ? (usage.input_tokens ?? 0) +
+      (usage.cache_creation_input_tokens ?? 0) +
+      (usage.cache_read_input_tokens ?? 0)
+    : undefined;
+  return ctx?.total_input_tokens || summed;
+}
+
+/** This session's auto-compact window (see compactWindow), or undefined when it can't be told yet. */
+export function sessionWindow(input: StatusInput): number | undefined {
+  const ctx = input.context_window;
+  const used = contextTokens(input);
+  const pct = ctx?.used_percentage;
+  const size = ctx?.context_window_size;
+  if (pct == null || !used || !size) return undefined;
+  return compactWindow(used, pct, size);
 }
 
 /**
